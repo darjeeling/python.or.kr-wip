@@ -37,8 +37,8 @@ urlpatterns = [
 ] + static(settings.STATIC_URL, document_root=settings.STATIC_ROOT)
 
 # Only enable django-browser-reload in DEBUG mode
-if settings.DEBUG:
-    urlpatterns = [path("__reload__/", include("django_browser_reload.urls"))] + urlpatterns
+#if settings.DEBUG:
+#    urlpatterns = [path("__reload__/", include("django_browser_reload.urls"))] + urlpatterns
 
 urlpatterns += static(
     settings.MEDIA_URL + "images/",
