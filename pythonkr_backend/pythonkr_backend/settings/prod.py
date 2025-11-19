@@ -3,6 +3,11 @@ import logfire
 
 from .base import *
 
+# Remove django-browser-reload from production (causes issues with gunicorn)
+INSTALLED_APPS = [app for app in INSTALLED_APPS if app != "django_browser_reload"]
+MIDDLEWARE = [
+    mw for mw in MIDDLEWARE if mw != "django_browser_reload.middleware.BrowserReloadMiddleware"
+]
 
 DATABASES = {
     "default": {
