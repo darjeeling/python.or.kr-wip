@@ -18,6 +18,10 @@ cd pythonkr_backend
 export DJANGO_SETTINGS_MODULE="pythonkr_backend.settings.prod"
 ./manage.py build
 
+# documents 링크에서 ID 제거: /documents/{id}/ → /documents/
+# Wagtail은 /documents/{id}/{filename} URL을 생성하지만, 정적 파일은 /documents/{filename}에 저장됨
+find ~/bakery_static/build -name "*.html" -exec sed -i 's|/documents/[0-9]*/|/documents/|g' {} \;
+
 cd ~/bakery_static/build
 rsync -arv \
   --exclude='tr/' \
