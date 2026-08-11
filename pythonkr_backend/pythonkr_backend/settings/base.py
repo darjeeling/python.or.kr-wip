@@ -27,13 +27,28 @@ IS_PRODUCTION_SERVER = (
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/5.1/howto/deployment/checklist/
 
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = "django-insecure-j!h%cs_hrdwve2gd_547z0uux0rov4s=9t-e%v8@r!def^qm1o"
+# Local/test defaults only. Production settings must override the key, debug
+# mode, and host list from their deployment environment.
+SECRET_KEY = os.environ.get(
+    "DJANGO_SECRET_KEY",
+    "local-and-test-only-key-v4!7Qz2#mR9@pL5$xN8&cT1*wK6",
+)
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+DEBUG = os.environ.get("DJANGO_DEBUG", "true").strip().lower() in {
+    "1",
+    "true",
+    "yes",
+    "on",
+}
 
-ALLOWED_HOSTS = ["*"]
+ALLOWED_HOSTS = [
+    host.strip()
+    for host in os.environ.get(
+        "DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1,[::1],testserver"
+    ).split(",")
+    if host.strip()
+]
 
 
 # Application definition
@@ -148,7 +163,7 @@ USE_TZ = True
 # Static files (CSS, JavaScript, Images)
 # https://docs.djangoproject.com/en/5.1/howto/static-files/
 
-STATIC_URL = "static/"
+STATIC_URL = "/static/"
 
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.1/ref/settings/#default-auto-field
@@ -188,6 +203,8 @@ INTERNAL_IPS = [
     "127.0.0.1",
     "0.0.0.0",
 ]
+
+PKDOC_HTTP_TIMEOUT_SECONDS = float(os.environ.get("PKDOC_HTTP_TIMEOUT_SECONDS", "10"))
 
 # import logfire
 # setup logfire

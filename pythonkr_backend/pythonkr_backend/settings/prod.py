@@ -1,12 +1,21 @@
 import os
-import logfire
+from urllib.parse import quote
 
-from .base import *
+import logfire
+from celery.schedules import crontab
+
+from .base import *  # noqa: F403
 
 # Remove django-browser-reload from production (causes issues with gunicorn)
-INSTALLED_APPS = [app for app in INSTALLED_APPS if app != "django_browser_reload"]
+INSTALLED_APPS = [  # noqa: F405
+    app
+    for app in INSTALLED_APPS  # noqa: F405
+    if app != "django_browser_reload"
+]
 MIDDLEWARE = [
-    mw for mw in MIDDLEWARE if mw != "django_browser_reload.middleware.BrowserReloadMiddleware"
+    mw
+    for mw in MIDDLEWARE  # noqa: F405
+    if mw != "django_browser_reload.middleware.BrowserReloadMiddleware"
 ]
 
 DATABASES = {
@@ -67,11 +76,13 @@ IS_PRODUCTION_SERVER = os.environ.get("IS_WSGI_ENVIRONMENT", "False") == "True"
 # logfire settings
 if IS_PRODUCTION_SERVER:
     logfire.configure(
-        environment="prod", service_name="web", service_version=sha_service_version,
+        environment="prod",
+        service_name="web",
+        service_version=sha_service_version,
         code_source=logfire.CodeSource(
-            repository = 'https://github.com/pythonkr/python.or.kr-wip',
-            revision = sha_service_version,
-        )
+            repository="https://github.com/pythonkr/python.or.kr-wip",
+            revision=sha_service_version,
+        ),
     )
     logfire.instrument_django()
     logfire.instrument_system_metrics()
@@ -90,16 +101,24 @@ CELERY_TASK_EAGER_PROPAGATES = False
 CELERY_TIMEZONE = "Asia/Seoul"
 CELERY_ENABLE_UTC = False
 CELERY_TASK_TRACK_STARTED = True
-CELERY_BROKER_URL = f"amqp://{CELERY_BROKER_USERNAME}:{CELERY_BROKER_PASSWORD}@localhost:5672/{CELERY_BROKER_VHOST}"
+CELERY_BROKER_HOST = os.environ.get("CELERY_BROKER_HOST", "localhost")
+CELERY_BROKER_PORT = int(os.environ.get("CELERY_BROKER_PORT", "5672"))
+CELERY_BROKER_URL = os.environ.get(
+    "CELERY_BROKER_URL",
+    "amqp://{}:{}@{}:{}/{}".format(
+        quote(CELERY_BROKER_USERNAME, safe=""),
+        quote(CELERY_BROKER_PASSWORD, safe=""),
+        CELERY_BROKER_HOST,
+        CELERY_BROKER_PORT,
+        quote(CELERY_BROKER_VHOST, safe=""),
+    ),
+)
 CELERY_TASK_TIME_LIMIT = 30 * 60
 CELERY_RESULT_BACKEND = "django-db"
 # CELERY_TASK_QUEUES
 
 # django-celery-beat
 CELERY_BEAT_SCHEDULER = "django_celery_beat.schedulers:DatabaseScheduler"
-
-# Celery Beat Schedule
-from celery.schedules import crontab
 
 CELERY_BEAT_SCHEDULE = {
     "crawl-rss-feeds": {
