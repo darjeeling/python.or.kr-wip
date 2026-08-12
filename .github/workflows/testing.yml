@@ -1,5 +1,5 @@
 # The name of the action
-name: pk web site backend testing
+name: PythonKR - Test server application
 # When the action is triggered
 on:
   push:
@@ -25,4 +25,3 @@ jobs:
   
         - name: Run tests
           run: uv run pytest 
-
