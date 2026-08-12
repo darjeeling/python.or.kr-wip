@@ -195,7 +195,16 @@ WAGTAILDOCS_EXTENSIONS = [
 BAKERY_MULTISITE = True
 BUILD_DIR = os.path.join(BASE_DIR, "build")
 
-BAKERY_VIEWS = ("wagtailbakery.views.AllPublishedPagesView",)
+# Canonical origin used only while Wagtail Bakery writes the static sitemap.
+BAKERY_PUBLIC_URL = os.environ.get(
+    "DJANGO_BAKERY_PUBLIC_URL", "https://www.python.or.kr"
+).rstrip("/")
+
+BAKERY_VIEWS = (
+    "wagtailbakery.views.AllPublishedPagesView",
+    "pythonkr.views.SitemapTemplateView",
+    "pythonkr.views.RobotsTemplateView",
+)
 
 TAILWIND_APP_NAME = "theme"
 

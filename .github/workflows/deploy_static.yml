@@ -54,7 +54,25 @@ jobs:
           mkdir site
           tar -xzf artifact.tar.gz -C site
           test -s site/index.html
+          test -s site/sitemap.xml
           test "$(cat site/robots.txt)" = "$(printf 'User-agent: *\nDisallow: /')"
+          python - site/sitemap.xml <<'PY'
+          from urllib.parse import urlsplit
+          from xml.etree import ElementTree
+
+          expected = ("https", "pk-static-staging.iz4u.net")
+          locations = [
+              (element.text or "").strip()
+              for element in ElementTree.parse("site/sitemap.xml").iter()
+              if element.tag.rsplit("}", 1)[-1] == "loc"
+          ]
+          if not locations:
+              raise SystemExit("sitemap has no loc entries")
+          for location in locations:
+              parsed = urlsplit(location)
+              if (parsed.scheme, parsed.netloc) != expected:
+                  raise SystemExit(f"non-staging sitemap location: {location}")
+          PY
           test "$(find site -name '*.html' -type f -size 0 | wc -l)" -eq 0
           test ! -e site/media/tr
           test ! -e site/media/rssitem-crawling
