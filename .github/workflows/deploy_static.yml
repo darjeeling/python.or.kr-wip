@@ -1,4 +1,6 @@
-name: Publish PythonKR staging static site
+name: PythonKR - Publish static HTML to staging
+
+run-name: "Static HTML: publish PythonKR staging by @${{ github.actor }}"
 
 on:
   workflow_dispatch:
@@ -11,11 +13,11 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  publish:
+  publish_static_html:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
-      - name: Request cx43 static build
+      - name: Request cx43 static HTML build
         env:
           TOKEN: ${{ secrets.STATIC_PUBLISHER_STAGING_TOKEN }}
         run: |
@@ -38,7 +40,7 @@ jobs:
           set -euo pipefail
           status_url="https://cx43.iz4u.net/hooks/static/runs/pythonkr/staging/${GITHUB_RUN_ID}/${GITHUB_RUN_ATTEMPT}"
           artifact_url="https://cx43.iz4u.net/hooks/static/artifacts/pythonkr/staging/${GITHUB_RUN_ID}/${GITHUB_RUN_ATTEMPT}"
-          for _ in $(seq 1 120); do
+          for _ in $(seq 1 360); do
             status=$(curl --fail-with-body --silent --show-error \
               -H "Authorization: Bearer ${TOKEN}" "$status_url" | jq -r .status)
             case "$status" in
@@ -50,9 +52,21 @@ jobs:
           test "$status" = ready
           curl --fail-with-body --silent --show-error \
             -H "Authorization: Bearer ${TOKEN}" \
-            --output artifact.tar.gz "$artifact_url"
-          mkdir site
-          tar -xzf artifact.tar.gz -C site
+            --output artifact.tar.gz.tmp "$artifact_url"
+          mv artifact.tar.gz.tmp artifact.tar.gz
+          python - artifact.tar.gz site <<'PY'
+          import pathlib
+          import sys
+          import tarfile
+
+          destination = pathlib.Path(sys.argv[2])
+          destination.mkdir()
+          with tarfile.open(sys.argv[1], "r:gz") as archive:
+              members = archive.getmembers()
+              if any(not (member.isfile() or member.isdir()) for member in members):
+                  raise SystemExit("artifact contains a non-file member")
+              archive.extractall(destination, members=members, filter="data")
+          PY
           test -s site/index.html
           test -s site/sitemap.xml
           test "$(cat site/robots.txt)" = "$(printf 'User-agent: *\nDisallow: /')"
@@ -74,10 +88,12 @@ jobs:
                   raise SystemExit(f"non-staging sitemap location: {location}")
           PY
           test "$(find site -name '*.html' -type f -size 0 | wc -l)" -eq 0
+          test ! -e site/tr
+          test ! -e site/rssitem-crawling
           test ! -e site/media/tr
           test ! -e site/media/rssitem-crawling
 
-      - name: Push staging Pages repository
+      - name: Push static HTML to staging Pages
         env:
           DEPLOY_KEY: ${{ secrets.STATIC_PAGES_DEPLOY_KEY }}
         run: |

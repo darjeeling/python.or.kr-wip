@@ -1,4 +1,4 @@
-from urllib.parse import urlsplit, urlunsplit
+from urllib.parse import SplitResult, urlsplit, urlunsplit
 from xml.etree import ElementTree
 
 from bakery.views import BuildableTemplateView
@@ -8,8 +8,8 @@ from django.test.client import RequestFactory
 from wagtail.contrib.sitemaps.views import sitemap
 
 
-def rewrite_sitemap_urls(content: bytes, public_url: str) -> bytes:
-    """Replace sitemap origins while preserving each generated URL path."""
+def parse_public_origin(public_url: str) -> SplitResult:
+    """Parse and validate the public origin used by baked crawler metadata."""
     public = urlsplit(public_url)
     try:
         public.port
@@ -25,6 +25,13 @@ def rewrite_sitemap_urls(content: bytes, public_url: str) -> bytes:
         or public.fragment
     ):
         raise ValueError("BAKERY_PUBLIC_URL must be an HTTP(S) origin")
+
+    return public
+
+
+def rewrite_sitemap_urls(content: bytes, public_url: str) -> bytes:
+    """Replace sitemap origins while preserving each generated URL path."""
+    public = parse_public_origin(public_url)
 
     root = ElementTree.fromstring(content)
     for element in root.iter():
@@ -71,6 +78,8 @@ class SitemapTemplateView(BuildableTemplateView):
 
 
 class RobotsTemplateView(BuildableTemplateView):
+    """Block crawlers at runtime and bake the production Static HTML policy."""
+
     build_path = "robots.txt"
 
     def get(self, request):
@@ -80,4 +89,6 @@ class RobotsTemplateView(BuildableTemplateView):
         )
 
     def get_content(self):
-        return b"User-agent: *\nAllow: /\nSitemap: /sitemap.xml"
+        public = parse_public_origin(settings.BAKERY_PUBLIC_URL)
+        sitemap_url = urlunsplit((public.scheme, public.netloc, "/sitemap.xml", "", ""))
+        return f"User-agent: *\nAllow: /\nSitemap: {sitemap_url}".encode()

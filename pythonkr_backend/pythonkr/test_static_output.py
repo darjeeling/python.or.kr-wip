@@ -35,9 +35,20 @@ def test_rewrite_sitemap_urls_rejects_non_origin_values(public_url):
         rewrite_sitemap_urls(b"<urlset />", public_url)
 
 
-def test_static_robots_content_is_production_policy():
+def test_static_html_robots_content_is_production_policy(settings):
+    settings.BAKERY_PUBLIC_URL = "https://www.python.or.kr"
+
     assert RobotsTemplateView().get_content() == (
-        b"User-agent: *\nAllow: /\nSitemap: /sitemap.xml"
+        b"User-agent: *\nAllow: /\nSitemap: https://www.python.or.kr/sitemap.xml"
+    )
+
+
+def test_static_html_robots_uses_custom_bakery_origin(settings):
+    settings.BAKERY_PUBLIC_URL = "https://preview.example.test:8443/"
+
+    assert RobotsTemplateView().get_content() == (
+        b"User-agent: *\nAllow: /\n"
+        b"Sitemap: https://preview.example.test:8443/sitemap.xml"
     )
 
 
