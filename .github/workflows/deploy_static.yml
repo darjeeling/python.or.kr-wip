@@ -1,18 +1,80 @@
-name: pk web site static deployment
+name: Publish PythonKR staging static site
 
 on:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: pythonkr-static-staging
+  cancel-in-progress: false
+
 jobs:
-  deploy:
+  publish:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
-      - name: executing remote ssh commands for static deployment
-        uses: appleboy/ssh-action@v1.2.1
-        with:
-          host: ${{ secrets.HOSTNAME }}
-          username: ${{ secrets.USERNAME }}
-          key: ${{ secrets.KEY }}
-          script: 
-            cd python.or.kr && bash deploy_static.sh
- 
+      - name: Request cx43 static build
+        env:
+          TOKEN: ${{ secrets.STATIC_PUBLISHER_STAGING_TOKEN }}
+        run: |
+          set -euo pipefail
+          payload=$(jq -nc \
+            --arg repository "$GITHUB_REPOSITORY" \
+            --arg run_id "$GITHUB_RUN_ID" \
+            --arg run_attempt "$GITHUB_RUN_ATTEMPT" \
+            '{repository:$repository,run_id:$run_id,run_attempt:$run_attempt}')
+          curl --fail-with-body --silent --show-error \
+            -H "Authorization: Bearer ${TOKEN}" \
+            -H 'Content-Type: application/json' \
+            --data "$payload" \
+            https://cx43.iz4u.net/hooks/static/publish/pythonkr/staging
+
+      - name: Wait for verified artifact
+        env:
+          TOKEN: ${{ secrets.STATIC_PUBLISHER_STAGING_TOKEN }}
+        run: |
+          set -euo pipefail
+          status_url="https://cx43.iz4u.net/hooks/static/runs/pythonkr/staging/${GITHUB_RUN_ID}/${GITHUB_RUN_ATTEMPT}"
+          artifact_url="https://cx43.iz4u.net/hooks/static/artifacts/pythonkr/staging/${GITHUB_RUN_ID}/${GITHUB_RUN_ATTEMPT}"
+          for _ in $(seq 1 120); do
+            status=$(curl --fail-with-body --silent --show-error \
+              -H "Authorization: Bearer ${TOKEN}" "$status_url" | jq -r .status)
+            case "$status" in
+              ready) break ;;
+              build_failed) exit 1 ;;
+              *) sleep 5 ;;
+            esac
+          done
+          test "$status" = ready
+          curl --fail-with-body --silent --show-error \
+            -H "Authorization: Bearer ${TOKEN}" \
+            --output artifact.tar.gz "$artifact_url"
+          mkdir site
+          tar -xzf artifact.tar.gz -C site
+          test -s site/index.html
+          test "$(cat site/robots.txt)" = "$(printf 'User-agent: *\nDisallow: /')"
+          test "$(find site -name '*.html' -type f -size 0 | wc -l)" -eq 0
+          test ! -e site/media/tr
+          test ! -e site/media/rssitem-crawling
+
+      - name: Push staging Pages repository
+        env:
+          DEPLOY_KEY: ${{ secrets.STATIC_PAGES_DEPLOY_KEY }}
+        run: |
+          set -euo pipefail
+          install -d -m 0700 ~/.ssh
+          printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/id_ed25519
+          chmod 0600 ~/.ssh/id_ed25519
+          printf '%s\n' 'github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl' > ~/.ssh/known_hosts
+          git clone git@github.com:darjeeling/pythonkr-static-staging.git output
+          rsync -a --delete --exclude='.git/' site/ output/
+          git -C output config user.name static-publisher
+          git -C output config user.email static-publisher@iz4u.net
+          git -C output add --all
+          if git -C output diff --cached --quiet; then
+            exit 0
+          fi
+          git -C output commit -m "Publish PythonKR staging from ${GITHUB_SHA}"
+          git -C output push origin HEAD:main
