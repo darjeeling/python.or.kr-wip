@@ -27,11 +27,14 @@ from wagtail import urls as wagtail_urls
 from wagtail.documents import urls as wagtaildocs_urls
 from wagtail.contrib.sitemaps.views import sitemap
 
+from pythonkr.views import RobotsTemplateView
+
 from .health import healthz, readyz
 
 urlpatterns = [
     path("healthz", healthz, name="healthz"),
     path("readyz", readyz, name="readyz"),
+    path("robots.txt", RobotsTemplateView.as_view(), name="robots"),
     path("sitemap.xml", sitemap),
     path("admin/", admin.site.urls),
     path("cms/", include(wagtailadmin_urls)),
@@ -41,7 +44,7 @@ urlpatterns = [
 ] + static(settings.STATIC_URL, document_root=settings.STATIC_ROOT)
 
 # Only enable django-browser-reload in DEBUG mode
-#if settings.DEBUG:
+# if settings.DEBUG:
 #    urlpatterns = [path("__reload__/", include("django_browser_reload.urls"))] + urlpatterns
 
 urlpatterns += static(
