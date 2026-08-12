@@ -1,18 +1,10 @@
-name: pk web site backend deployment
+name: Legacy PythonKR server deployment
 
 on:
-  workflow_run:
-    workflows:
-      - "pk web site backend testing"
-    types:
-      - completed
-
-env:
-  SHA: ${{ github.sha }}
+  workflow_dispatch:
 
 jobs:
   deploy:
-    if: ${{ github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main' }}
     runs-on: ubuntu-latest
 
     steps:
@@ -22,7 +14,6 @@ jobs:
           host: ${{ secrets.HOSTNAME }}
           username: ${{ secrets.USERNAME }}
           key: ${{ secrets.KEY }}
-          envs: SHA
           script: |
             cd python.or.kr && git pull
 
@@ -32,6 +23,5 @@ jobs:
           host: ${{ secrets.HOSTNAME }}
           username: ${{ secrets.USERNAME }}
           key: ${{ secrets.KEY }}
-          envs: SHA
           script: |
             cd python.or.kr && bash deploy_prod.sh
