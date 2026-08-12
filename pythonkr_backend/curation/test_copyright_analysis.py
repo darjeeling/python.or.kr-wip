@@ -2,19 +2,21 @@
 Tests for copyright analysis functionality.
 """
 
+from unittest.mock import Mock, patch
+
 import pytest
-from unittest.mock import Mock, patch, MagicMock
-from django.test import TestCase
 from django.core.files.base import ContentFile
-from .models import RSSFeed, RSSItem, LLMService
+from django.test import TestCase
+
+from .models import LLMService, RSSFeed, RSSItem
 from .utils_copyright import (
     CopyrightAnalysisResult,
-    analyze_copyright,
-    _get_default_copyright_result,
     _analyze_with_gemini,
     _analyze_with_other_llm,
-    summarize_korean_content,
+    _get_default_copyright_result,
     analyze_content_for_copyright,
+    analyze_copyright,
+    summarize_korean_content,
 )
 
 
@@ -83,7 +85,8 @@ class CopyrightAnalysisTests(TestCase):
         """Test copyright analysis when no LLM service is available."""
         mock_get_llm.return_value = (None, None)
         
-        result = analyze_copyright("Test content", "http://example.com")
+        with patch("curation.utils_copyright._analyze_with_gemini", return_value=None):
+            result = analyze_copyright("Test content", "http://example.com")
         
         self.assertEqual(result.license_type, "All Rights Reserved")
         self.assertFalse(result.is_translation_allowed)
@@ -118,7 +121,8 @@ class CopyrightAnalysisTests(TestCase):
         mock_agent.return_value = mock_agent_instance
         
         # Run analysis
-        result = analyze_copyright("MIT License content", "http://example.com")
+        with patch("curation.utils_copyright._analyze_with_gemini", return_value=None):
+            result = analyze_copyright("MIT License content", "http://example.com")
         
         # Verify results
         self.assertEqual(result.license_type, "MIT")
@@ -140,7 +144,8 @@ class CopyrightAnalysisTests(TestCase):
         mock_agent_instance.run_sync.side_effect = Exception("API Error")
         mock_agent.return_value = mock_agent_instance
         
-        result = analyze_copyright("Test content", "http://example.com")
+        with patch("curation.utils_copyright._analyze_with_gemini", return_value=None):
+            result = analyze_copyright("Test content", "http://example.com")
         
         # Should return default result
         self.assertEqual(result.license_type, "All Rights Reserved")
