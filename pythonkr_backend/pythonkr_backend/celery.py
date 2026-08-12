@@ -1,7 +1,9 @@
 import os
+
 import logfire
 from celery import Celery
 from celery.signals import worker_init, beat_init
+from django.conf import settings
 
 
 # Set the default Django settings module for the 'celery' program.
@@ -20,31 +22,37 @@ app.config_from_object("django.conf:settings", namespace="CELERY")
 app.autodiscover_tasks()
 
 
-@worker_init.connect()
-def init_worker(*args, **kwargs):
-    logfire.configure(
-        environment="prod",
-        service_name="celery-worker",
-        send_to_logfire="if-token-present",
-        code_source=logfire.CodeSource(
-            repository = 'https://github.com/pythonkr/python.or.kr-wip',
-            revision = 'main',
-        )
-    )
+def _instrument_celery(service_name):
+    token = os.environ.get("LOGFIRE_TOKEN", "").strip()
+    enabled = getattr(settings, "LOGFIRE_ENABLED", bool(token))
+    if not enabled or not token:
+        return
+
+    if not getattr(settings, "LOGFIRE_CONFIGURED", False):
+        service_version = os.environ.get("SHA", "").strip() or None
+        configure_options = {
+            "token": token,
+            "send_to_logfire": True,
+            "environment": os.environ.get("LOGFIRE_ENVIRONMENT", "prod"),
+            "service_name": os.environ.get("LOGFIRE_SERVICE_NAME", service_name),
+            "service_version": service_version,
+        }
+        if service_version:
+            configure_options["code_source"] = logfire.CodeSource(
+                repository="https://github.com/pythonkr/python.or.kr-wip",
+                revision=service_version,
+            )
+        logfire.configure(**configure_options)
+
     logfire.instrument_celery()
     logfire.instrument_pydantic_ai()
+
+
+@worker_init.connect()
+def init_worker(*args, **kwargs):
+    _instrument_celery("celery-worker")
 
 
 @beat_init.connect()
 def init_beat(*args, **kwargs):
-    logfire.configure(
-        environment="prod",
-        service_name="celery-beat",
-        send_to_logfire="if-token-present",
-        code_source=logfire.CodeSource(
-            repository = 'https://github.com/pythonkr/python.or.kr-wip',
-            revision = 'main',
-        )
-    )
-    logfire.instrument_celery()
-    logfire.instrument_pydantic_ai()
+    _instrument_celery("celery-beat")

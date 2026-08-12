@@ -10,7 +10,14 @@ services:
 
   web:
     build: .
-    command: /app/entrypoint.sh
+    command:
+      - gunicorn
+      - --workers=2
+      - --bind=0.0.0.0:8080
+      - --access-logfile=-
+      - --error-logfile=-
+      - --worker-tmp-dir=/tmp
+      - pythonkr_backend.wsgi:application
     volumes:
       - ./pythonkr_backend:/app/pythonkr_backend
     ports:
@@ -20,6 +27,7 @@ services:
     depends_on:
       - db
     environment:
+      DJANGO_SETTINGS_MODULE: pythonkr_backend.settings.localtesting
       POSTGRES_DB: pk
       POSTGRES_USER: pk
       POSTGRES_PASSWORD: pktesting
