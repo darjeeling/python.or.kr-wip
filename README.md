@@ -1,5 +1,12 @@
 # python.or.kr-wip
 
+## 배포
+
+운영 서버는 cx43 K3s와 Flux로 배포한다. `main` push는 테스트를 실행하지만 서버를
+자동 배포하지 않으며, 기존 `deploy_prod.sh`는 현재 운영 배포 경로가 아니다.
+이미지 빌드, digest 전달, K3s 배포 및 정적 사이트 게시 절차는
+[`DEPLOYMENT.md`](DEPLOYMENT.md)를 참고한다.
+
 ## 개발 환경 구축
 
 ### 1. Docker compose 이용 

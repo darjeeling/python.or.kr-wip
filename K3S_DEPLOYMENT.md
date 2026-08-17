@@ -1,5 +1,9 @@
 # K3s runtime contract
 
+This document defines the container runtime contract. For the end-to-end
+release, image, Flux, verification, and rollback procedure, see
+[`DEPLOYMENT.md`](DEPLOYMENT.md).
+
 The image is intentionally immutable and does not migrate the database, load
 fixtures, build assets, or create users when a pod starts.
 
@@ -90,11 +94,13 @@ SHA
 Comma-separate multiple allowed hosts or CSRF origins.  The staging hostname is
 deployment data and is not embedded in the image or settings.
 
-## Legacy production merge gate
+## Deployment status
 
-The former production Django key was committed in `settings/base.py` and must
-be treated as compromised; this branch deliberately removes it.  Do not merge
-the branch into `main` while the legacy `pk.iz4u.net` auto-deploy workflow is
-still active unless that host first receives a new root-only
-`DJANGO_SECRET_KEY` or the workflow is disabled for the K3s cutover.  Rotating
-the key intentionally invalidates existing browser sessions.
+The legacy `pk.iz4u.net` automatic VM deployment has been retired. A push to
+this repository runs CI but does not deploy the server. The current server
+release path builds an immutable image and updates the digest-pinned cx43 K3s
+manifests through Flux, as described in [`DEPLOYMENT.md`](DEPLOYMENT.md).
+
+The former production Django key that had been committed in `settings/base.py`
+must remain treated as compromised. Runtime secrets belong in externally
+managed Kubernetes Secrets and must not be committed to this repository.
