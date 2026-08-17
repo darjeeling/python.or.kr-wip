@@ -6,6 +6,8 @@ from django.db import models
 from django.apps import apps
 import httpx
 import markdown
+import readtime
+from django.utils.html import strip_tags
 
 
 class PKBasePage(Page):
@@ -89,6 +91,7 @@ class PKHomePage(PKBasePage):
         PKPage,
         PKDocPage,
         'pythonkr.PKEvents',
+        'pythonkr.PKBlogMain',
     ]
 
     content_panels = Page.content_panels + [
@@ -98,6 +101,92 @@ class PKHomePage(PKBasePage):
     def get_context(self, request, *args, **kwargs):
         context = super().get_context(request, *args, **kwargs)
         return context
+
+
+class PKBlogMain(PKBasePage):
+    template = "pythonkr/blog_main.html"
+
+    content = RichTextField(blank=True, help_text="블로그 페이지 소개 내용")
+
+    parent_page_types = ["pythonkr.PKHomePage"]
+    subpage_types = ["pythonkr.PKBlog"]
+
+    content_panels = Page.content_panels + [
+        FieldPanel("content"),
+    ]
+
+    def get_context(self, request, *args, **kwargs):
+        context = super().get_context(request, *args, **kwargs)
+        posts = PKBlog.objects.child_of(self).live().order_by("-date")
+        hero = posts.first()
+        context["blog_hero"] = hero
+        context["blog_posts"] = posts[1:] if hero else posts
+        return context
+
+
+class PKBlog(PKBasePage):
+    template = "pythonkr/blog_post.html"
+
+    date = models.DateField("작성일")
+    author = models.CharField(
+        max_length=100,
+        blank=True,
+        help_text="블로그에 표시할 작성자 이름",
+    )
+    front_image = models.ForeignKey(
+        "wagtailimages.Image",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+        verbose_name="대표 이미지",
+    )
+    summary = models.TextField(
+        max_length=300,
+        blank=True,
+        default="",
+        help_text="목록과 검색 결과에 표시할 300자 이내 요약",
+    )
+    content = RichTextField(help_text="블로그 본문")
+    reading_time = models.PositiveSmallIntegerField(
+        blank=True,
+        null=True,
+        editable=False,
+        verbose_name="읽기 시간(분)",
+    )
+
+    parent_page_types = ["pythonkr.PKBlogMain"]
+    subpage_types = []
+
+    content_panels = Page.content_panels + [
+        FieldPanel("date"),
+        FieldPanel("author"),
+        FieldPanel("front_image"),
+        FieldPanel("summary"),
+        FieldPanel("content"),
+    ]
+
+    def get_seo_description(self):
+        if self.search_description:
+            return self.search_description
+        if self.summary:
+            suffix = "…" if len(self.summary) > 160 else ""
+            return f"{self.summary[:160].strip()}{suffix}"
+        return super().get_meta_description()
+
+    def get_social_description(self):
+        if self.summary:
+            return self.summary
+        return self.get_seo_description()
+
+    def reading_time_minutes(self, wpm=265):
+        text = strip_tags(self.content or "")
+        result = readtime.of_text(text, wpm=wpm)
+        return max(1, int(round(result.minutes)))
+
+    def save(self, *args, **kwargs):
+        self.reading_time = self.reading_time_minutes()
+        super().save(*args, **kwargs)
 
 class PKEvent(PKBasePage):
     template = "pythonkr/event.html"

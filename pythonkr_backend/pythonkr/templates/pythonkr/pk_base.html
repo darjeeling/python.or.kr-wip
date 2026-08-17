@@ -10,6 +10,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>{% block title %}파이썬 한국 사용자 모임{% endblock title %}</title>
+  {% block meta_tags %}{% endblock meta_tags %}
   {% tailwind_css %}
 </head>
 <body class="bg-white min-h-screen flex flex-col">
@@ -52,10 +53,10 @@
   </nav>
 
   <!-- 메인 -->
-  <main class="flex-grow container mx-auto px-4 py-8">
-    <div class="prose">
-      {% block content %}{{ page.content|richtext }}{% endblock %}
-    </div>
+  <main class="flex-grow w-full max-w-7xl mx-auto px-4 py-8">
+    {% block content %}
+    <div class="prose mx-auto">{{ page.content|richtext }}</div>
+    {% endblock %}
   </main>
 
   <!-- 푸터 -->
@@ -85,4 +86,3 @@
   </script>
 </body>
 </html>
-
