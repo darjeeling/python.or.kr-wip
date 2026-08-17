@@ -1,6 +1,7 @@
 from wagtail.models import Page
 from wagtail.fields import RichTextField
 from wagtail.admin.panels import FieldPanel
+from django.conf import settings
 from django.core.exceptions import ObjectDoesNotExist
 from django.db import models
 from django.apps import apps
@@ -68,16 +69,22 @@ class PKDocPage(PKBasePage):
     def _render_markdown(self, markdown_text):
         return markdown.markdown(markdown_text)
 
+    def _fetch_markdown(self):
+        return httpx.get(
+            self.markdown_url,
+            timeout=settings.PKDOC_HTTP_TIMEOUT_SECONDS,
+        )
+
     def get_rendered_content(self):
         if self.markdown_url:
-            response = httpx.get(self.markdown_url)
+            response = self._fetch_markdown()
             if response.status_code == 200:
                 return self._render_markdown(response.text)
         return self.content
 
     def save(self, *args, **kwargs):
         if self.markdown_url:
-            response = httpx.get(self.markdown_url)
+            response = self._fetch_markdown()
             if response.status_code == 200:
                 self.content = self._render_markdown(response.text)
         super().save(*args, **kwargs)
@@ -90,8 +97,8 @@ class PKHomePage(PKBasePage):
     subpage_types = [
         PKPage,
         PKDocPage,
-        'pythonkr.PKEvents',
-        'pythonkr.PKBlogMain',
+        "pythonkr.PKEvents",
+        "pythonkr.PKBlogMain",
     ]
 
     content_panels = Page.content_panels + [
@@ -188,39 +195,24 @@ class PKBlog(PKBasePage):
         self.reading_time = self.reading_time_minutes()
         super().save(*args, **kwargs)
 
+
 class PKEvent(PKBasePage):
     template = "pythonkr/event.html"
 
     # Date & Time fields
     event_startdate = models.DateField(help_text="이벤트 시작 날짜")
     event_enddate = models.DateField(
-        blank=True,
-        null=True,
-        help_text="이벤트 종료 날짜 (다일 이벤트인 경우)"
+        blank=True, null=True, help_text="이벤트 종료 날짜 (다일 이벤트인 경우)"
     )
-    time_from = models.TimeField(
-        blank=True,
-        null=True,
-        help_text="시작 시간"
-    )
-    time_to = models.TimeField(
-        blank=True,
-        null=True,
-        help_text="종료 시간"
-    )
+    time_from = models.TimeField(blank=True, null=True, help_text="시작 시간")
+    time_to = models.TimeField(blank=True, null=True, help_text="종료 시간")
 
     # Location
-    location = models.CharField(
-        max_length=255,
-        blank=True,
-        help_text="이벤트 장소"
-    )
+    location = models.CharField(max_length=255, blank=True, help_text="이벤트 장소")
 
     # Short description for list view
     short_description = models.CharField(
-        max_length=200,
-        blank=True,
-        help_text="이벤트 목록에 표시될 간단한 설명"
+        max_length=200, blank=True, help_text="이벤트 목록에 표시될 간단한 설명"
     )
 
     # Content
@@ -228,29 +220,26 @@ class PKEvent(PKBasePage):
 
     # External link
     external_homepage = models.URLField(
-        null=True,
-        blank=True,
-        help_text="외부 홈페이지 링크"
+        null=True, blank=True, help_text="외부 홈페이지 링크"
     )
 
     # Visibility
     listed = models.BooleanField(
-        default=False,
-        help_text="전체 이벤트 리스트에 노출여부"
+        default=False, help_text="전체 이벤트 리스트에 노출여부"
     )
 
-    parent_page_types = ['pythonkr.PKEvents']
+    parent_page_types = ["pythonkr.PKEvents"]
 
     content_panels = Page.content_panels + [
-        FieldPanel('event_startdate'),
-        FieldPanel('event_enddate'),
-        FieldPanel('time_from'),
-        FieldPanel('time_to'),
-        FieldPanel('location'),
-        FieldPanel('short_description'),
-        FieldPanel('content'),
-        FieldPanel('external_homepage'),
-        FieldPanel('listed'),
+        FieldPanel("event_startdate"),
+        FieldPanel("event_enddate"),
+        FieldPanel("time_from"),
+        FieldPanel("time_to"),
+        FieldPanel("location"),
+        FieldPanel("short_description"),
+        FieldPanel("content"),
+        FieldPanel("external_homepage"),
+        FieldPanel("listed"),
     ]
 
     @property
@@ -258,15 +247,16 @@ class PKEvent(PKBasePage):
         """Check if this is a multi-day event"""
         return self.event_enddate and self.event_enddate != self.event_startdate
 
+
 class PKEvents(PKBasePage):
     template = "pythonkr/event_list.html"
     content = RichTextField(blank=True, help_text="이벤트 페이지 소개 내용")
 
-    parent_page_types = ['pythonkr.PKHomePage']
-    subpage_types = ['pythonkr.PKEvent']
+    parent_page_types = ["pythonkr.PKHomePage"]
+    subpage_types = ["pythonkr.PKEvent"]
 
     content_panels = Page.content_panels + [
-        FieldPanel('content'),
+        FieldPanel("content"),
     ]
 
     def get_context(self, request, *args, **kwargs):
@@ -284,7 +274,7 @@ class PKEvents(PKBasePage):
         from django.core.paginator import Paginator, EmptyPage, PageNotAnInteger
 
         paginator = Paginator(events, 12)
-        page = request.GET.get('page', 1)
+        page = request.GET.get("page", 1)
 
         try:
             events_page = paginator.page(page)

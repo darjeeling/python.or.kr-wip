@@ -1,18 +1,114 @@
-name: pk web site static deployment
+name: PythonKR - Publish static HTML to staging
+
+run-name: "Static HTML: publish PythonKR staging by @${{ github.actor }}"
 
 on:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: pythonkr-static-staging
+  cancel-in-progress: false
+
 jobs:
-  deploy:
+  publish_static_html:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
-      - name: executing remote ssh commands for static deployment
-        uses: appleboy/ssh-action@v1.2.1
-        with:
-          host: ${{ secrets.HOSTNAME }}
-          username: ${{ secrets.USERNAME }}
-          key: ${{ secrets.KEY }}
-          script: 
-            cd python.or.kr && bash deploy_static.sh
- 
+      - name: Request cx43 static HTML build
+        env:
+          TOKEN: ${{ secrets.STATIC_PUBLISHER_STAGING_TOKEN }}
+        run: |
+          set -euo pipefail
+          payload=$(jq -nc \
+            --arg repository "$GITHUB_REPOSITORY" \
+            --arg run_id "$GITHUB_RUN_ID" \
+            --arg run_attempt "$GITHUB_RUN_ATTEMPT" \
+            '{repository:$repository,run_id:$run_id,run_attempt:$run_attempt}')
+          curl --fail-with-body --silent --show-error \
+            -H "Authorization: Bearer ${TOKEN}" \
+            -H 'Content-Type: application/json' \
+            --data "$payload" \
+            https://cx43.iz4u.net/hooks/static/publish/pythonkr/staging
+
+      - name: Wait for verified artifact
+        env:
+          TOKEN: ${{ secrets.STATIC_PUBLISHER_STAGING_TOKEN }}
+        run: |
+          set -euo pipefail
+          status_url="https://cx43.iz4u.net/hooks/static/runs/pythonkr/staging/${GITHUB_RUN_ID}/${GITHUB_RUN_ATTEMPT}"
+          artifact_url="https://cx43.iz4u.net/hooks/static/artifacts/pythonkr/staging/${GITHUB_RUN_ID}/${GITHUB_RUN_ATTEMPT}"
+          for _ in $(seq 1 360); do
+            status=$(curl --fail-with-body --silent --show-error \
+              -H "Authorization: Bearer ${TOKEN}" "$status_url" | jq -r .status)
+            case "$status" in
+              ready) break ;;
+              build_failed) exit 1 ;;
+              *) sleep 5 ;;
+            esac
+          done
+          test "$status" = ready
+          curl --fail-with-body --silent --show-error \
+            -H "Authorization: Bearer ${TOKEN}" \
+            --output artifact.tar.gz.tmp "$artifact_url"
+          mv artifact.tar.gz.tmp artifact.tar.gz
+          python - artifact.tar.gz site <<'PY'
+          import pathlib
+          import sys
+          import tarfile
+
+          destination = pathlib.Path(sys.argv[2])
+          destination.mkdir()
+          with tarfile.open(sys.argv[1], "r:gz") as archive:
+              members = archive.getmembers()
+              if any(not (member.isfile() or member.isdir()) for member in members):
+                  raise SystemExit("artifact contains a non-file member")
+              archive.extractall(destination, members=members, filter="data")
+          PY
+          test -s site/index.html
+          test -s site/sitemap.xml
+          test "$(cat site/robots.txt)" = "$(printf 'User-agent: *\nDisallow: /')"
+          python - site/sitemap.xml <<'PY'
+          from urllib.parse import urlsplit
+          from xml.etree import ElementTree
+
+          expected = ("https", "pk-static-staging.iz4u.net")
+          locations = [
+              (element.text or "").strip()
+              for element in ElementTree.parse("site/sitemap.xml").iter()
+              if element.tag.rsplit("}", 1)[-1] == "loc"
+          ]
+          if not locations:
+              raise SystemExit("sitemap has no loc entries")
+          for location in locations:
+              parsed = urlsplit(location)
+              if (parsed.scheme, parsed.netloc) != expected:
+                  raise SystemExit(f"non-staging sitemap location: {location}")
+          PY
+          test "$(find site -name '*.html' -type f -size 0 | wc -l)" -eq 0
+          test ! -e site/tr
+          test ! -e site/rssitem-crawling
+          test ! -e site/media/tr
+          test ! -e site/media/rssitem-crawling
+
+      - name: Push static HTML to staging Pages
+        env:
+          DEPLOY_KEY: ${{ secrets.STATIC_PAGES_DEPLOY_KEY }}
+        run: |
+          set -euo pipefail
+          install -d -m 0700 ~/.ssh
+          printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/id_ed25519
+          chmod 0600 ~/.ssh/id_ed25519
+          printf '%s\n' 'github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl' > ~/.ssh/known_hosts
+          git clone git@github.com:darjeeling/pythonkr-static-staging.git output
+          rsync -a --delete --exclude='.git/' site/ output/
+          git -C output config user.name static-publisher
+          git -C output config user.email static-publisher@iz4u.net
+          git -C output add --all
+          if git -C output diff --cached --quiet; then
+            exit 0
+          fi
+          git -C output commit -m "Publish PythonKR staging from ${GITHUB_SHA}"
+          git -C output push origin HEAD:main
