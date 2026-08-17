@@ -80,7 +80,7 @@ if IS_PRODUCTION_SERVER:
         service_name="web",
         service_version=sha_service_version,
         code_source=logfire.CodeSource(
-            repository="https://github.com/pythonkr/python.or.kr-wip",
+            repository="https://github.com/pythonkr/python.or.kr-backend",
             revision=sha_service_version,
         ),
     )

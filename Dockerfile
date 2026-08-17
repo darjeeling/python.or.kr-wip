@@ -42,7 +42,7 @@ FROM python:3.12.13-slim-bookworm@sha256:4766d8b510c428e595d74b9cc5bbb2fae8e2631
 
 ARG VCS_REF
 
-LABEL org.opencontainers.image.source="https://github.com/pythonkr/python.or.kr-wip" \
+LABEL org.opencontainers.image.source="https://github.com/pythonkr/python.or.kr-backend" \
     org.opencontainers.image.revision="${VCS_REF}" \
     org.opencontainers.image.title="python.or.kr" \
     org.opencontainers.image.licenses="MIT"

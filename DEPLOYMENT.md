@@ -10,7 +10,7 @@ K3s에서 실행되며, `darjeeling/personal-infra-scripts`의 Flux manifest가 
 ## 배포 흐름
 
 ```text
-pythonkr/python.or.kr-wip main 병합 및 CI 성공
+pythonkr/python.or.kr-backend main 병합 및 CI 성공
   -> Linux/amd64 immutable image 빌드
   -> 내부 Gitea registry push 및 manifest digest 확인
   -> cx43 복구 가능한 backup 생성·검증
@@ -105,4 +105,3 @@ workflow를 수동 실행한다.
 - migration과 runtime의 app digest 불일치
 - 운영 web Pod에서 정적 HTML 생성
 - DB schema 변경 후 image digest만 되돌리는 rollback
-

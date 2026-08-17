@@ -1,4 +1,4 @@
-# python.or.kr-wip
+# python.or.kr-backend
 
 ## 배포
 

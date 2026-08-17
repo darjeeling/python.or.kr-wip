@@ -39,7 +39,7 @@ def _instrument_celery(service_name):
         }
         if service_version:
             configure_options["code_source"] = logfire.CodeSource(
-                repository="https://github.com/pythonkr/python.or.kr-wip",
+                repository="https://github.com/pythonkr/python.or.kr-backend",
                 revision=service_version,
             )
         logfire.configure(**configure_options)
